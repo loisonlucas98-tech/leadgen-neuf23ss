@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LeadGen Neuf — Statique</title>
+    <style>
+      :root { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+      body { margin: 0; background: #fafafa; }
+      .wrap { max-width: 900px; margin: 40px auto; padding: 24px; background: #fff; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.06); }
+      .btn { background:#111; color:#fff; border:0; padding:10px 16px; border-radius:14px; cursor:pointer; }
+      .pill{padding:8px 12px;border:1px solid #ddd;border-radius:999px;margin:4px;cursor:pointer}
+      .pill.active{background:#111;color:#fff;border-color:#111}
+      input, textarea { width: 100%; padding: 10px 12px; border:1px solid #ddd; border-radius:12px; }
+      label{font-size:14px;color:#555}
+      .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+      .small{color:#777;font-size:12px}
+      .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+      .brand{display:flex;align-items:center;gap:10px}
+      .logo{width:40px;height:40px;background:#111;color:#fff;display:grid;place-items:center;border-radius:12px;font-weight:700}
+      .progress{height:8px;background:#eee;border-radius:99px;overflow:hidden}
+      .bar{height:8px;background:#111}
+      @media (max-width:720px){.row{grid-template-columns:1fr}}
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="header">
+        <div class="brand">
+          <div class="logo">N</div>
+          <div>
+            <div style="font-weight:600">Capineuf by Lucas</div>
+            <div class="small">Haute-Savoie & Grand Genève</div>
+          </div>
+        </div>
+        <div class="small">RGPD : consentement explicite</div>
+      </div>
+
+      <h1 style="margin:6px 0 10px">Trouvez votre appartement neuf avant tout le monde</h1>
+      <p class="small" style="margin:0 0 18px">Version statique (sans build) — déployable instantanément sur Vercel.</p>
+
+      <div class="progress"><div id="bar" class="bar" style="width:0%"></div></div>
+
+      <div id="app"></div>
+      <div class="small" style="margin-top:14px">© Capineuf by Lucas</div>
+    </div>
+
+    <script type="module">
+      import React, { useMemo, useState } from "https://esm.sh/react@18";
+      import { createRoot } from "https://esm.sh/react-dom@18/client";
+
+      const steps = [
+        { key:"objectif", title:"Votre objectif", options:["résidence principale","investissement locatif","résidence secondaire"] },
+        { key:"budget", title:"Budget global", options:["<250k","250-350k","350-500k","500-700k",">700k"] },
+        { key:"surface", title:"Typologie recherchée", options:["Studio","T2","T3","T4","T5+"] },
+        { key:"delai", title:"Délai souhaité", options:["< 6 mois","6-12 mois","12-24 mois","> 24 mois"] },
+        { key:"zone", title:"Secteur ciblé", options:["Annemasse / Genève","Vétraz-Monthoux","La Roche-sur-Foron","Pays de Gex","Haute-Savoie (autre)"] },
+      ];
+
+      const initial = { objectif:steps[0].options[0], budget:"350-500k", surface:"T3", delai:"< 6 mois", zone:"Annemasse / Genève", message:"" };
+      const frPhone = /^(\+33|0)[1-9](?:[ .-]?\d{2}){4}$/;
+
+      function App(){
+        const [answers, setAnswers] = useState(initial);
+        const [step, setStep] = useState(0);
+        const [consent, setConsent] = useState(true);
+        const [contact, setContact] = useState({ nom:"", email:"", phone:"" });
+        const progress = Math.round(((step) / (steps.length + 1)) * 100);
+
+        const canSubmit = useMemo(()=>{
+          if (step < steps.length) return false;
+          if (!contact.nom.trim()) return false;
+          if (!/^([^\s@])+@([^\s@]+)\.[^\s@]+$/.test(contact.email)) return false;
+          if (!frPhone.test(contact.phone)) return false;
+          if (!consent) return false;
+          return true;
+        },[step, contact, consent]);
+
+        // simple local store
+        function saveLead(){
+          const data = { created_at:new Date().toISOString(), contact, answers, consent };
+          const raw = localStorage.getItem("neuf_leads_static"); 
+          const arr = raw ? JSON.parse(raw) : [];
+          arr.unshift(data);
+          localStorage.setItem("neuf_leads_static", JSON.stringify(arr));
+          alert("Reçu ! On vous recontacte rapidement.");
+          setStep(0); setAnswers(initial); setContact({nom:"",email:"",phone:""});
+        }
+
+        // update bar
+        setTimeout(()=>{ const bar=document.getElementById('bar'); if(bar) bar.style.width = progress+"%"; },0);
+
+        return React.createElement(React.Fragment, {}, 
+          step < steps.length ? (
+            React.createElement("div", {style:{marginTop:16}},
+              React.createElement("h3", null, steps[step].title),
+              React.createElement("div", null,
+                steps[step].options.map(opt =>
+                  React.createElement("button", {
+                    key:opt,
+                    className: "pill" + (answers[steps[step].key]===opt?" active":""),
+                    onClick: ()=> setAnswers(a=>({ ...a, [steps[step].key]: opt }))
+                  }, opt)
+                )
+              ),
+              React.createElement("div", {style:{display:"flex", justifyContent:"flex-end", marginTop:12}},
+                React.createElement("button", { className:"btn", onClick: ()=> setStep(s=>s+1) }, "Continuer" )
+              )
+            )
+          ) : (
+            React.createElement("div", {style:{marginTop:16}},
+              React.createElement("div", {className:"row"},
+                React.createElement("div", null,
+                  React.createElement("label", null, "Nom / Prénom"),
+                  React.createElement("input", { value:contact.nom, onChange:e=>setContact({...contact, nom:e.target.value}), placeholder:"Dupont Marie" })
+                ),
+                React.createElement("div", null,
+                  React.createElement("label", null, "Email"),
+                  React.createElement("input", { value:contact.email, onChange:e=>setContact({...contact, email:e.target.value}), placeholder:"vous@mail.com" })
+                ),
+                React.createElement("div", {style:{gridColumn:"1/-1"}},
+                  React.createElement("label", null, "Téléphone"),
+                  React.createElement("input", { value:contact.phone, onChange:e=>setContact({...contact, phone:e.target.value}), placeholder:"06 12 34 56 78" })
+                ),
+                React.createElement("div", {style:{gridColumn:"1/-1"}},
+                  React.createElement("label", null, "Précisions (facultatif)"),
+                  React.createElement("textarea", { rows:4, value:answers.message, onChange:e=>setAnswers({...answers, message:e.target.value}), placeholder:"Ex: étage élevé, budget max 420k, livraison 2026…" })
+                )
+              ),
+              React.createElement("div", {style:{margin:"10px 0", display:"flex", alignItems:"center", gap:8}},
+                React.createElement("input", { type:"checkbox", checked:consent, onChange:e=>setConsent(e.target.checked) }),
+                React.createElement("span", {className:"small"}, "J'accepte d'être contacté(e) au sujet de ma recherche (RGPD)")
+              ),
+              React.createElement("div", {style:{display:"flex", justifyContent:"flex-end"}},
+                React.createElement("button", { className:"btn", disabled:!canSubmit, onClick: saveLead }, "Recevoir ma sélection" )
+              ),
+              React.createElement("div", {className:"small", style:{marginTop:8}}, "Traité par Capineuf by Lucas. Hébergement UE. Désinscription à tout moment.")
+            )
+          ),
+          React.createElement("div", {style:{display:"flex", justifyContent:"space-between", marginTop:10}},
+            React.createElement("button", { className:"pill", onClick: ()=> setStep(s=> Math.max(0, s-1)), disabled: step===0 }, "Retour"),
+            step < steps.length && React.createElement("button", { className:"btn", onClick: ()=> setStep(s=>s+1) }, "Suivant" )
+          )
+        );
+      }
+
+      createRoot(document.getElementById('app')).render(React.createElement(App));
+    </script>
+  </body>
+</html>
